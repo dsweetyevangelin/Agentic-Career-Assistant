@@ -1,0 +1,1110 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CareerAI | Career Intelligence</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+
+        .report-card {
+            scroll-margin-top: 30px;
+            margin-top: 25px;
+            padding: 28px;
+            background: #ffffff;
+            border: 1px solid #e8e3f3;
+            border-radius: 16px;
+            box-shadow: 0 5px 20px rgba(40, 20, 80, 0.06);
+        }
+
+        .report-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 22px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee9f7;
+        }
+
+        .report-header h3 {
+            margin: 0;
+            color: #542b91;
+            font-size: 21px;
+        }
+
+        .report-content {
+            color: #373044;
+            font-size: 15px;
+            line-height: 1.85;
+            overflow-wrap: anywhere;
+            white-space: normal;
+        }
+
+        .report-content h2 {
+            color: #6336a4;
+            font-size: 20px;
+            margin-top: 26px;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #eee8f7;
+        }
+
+        .report-content h3 {
+            color: #493078;
+            font-size: 17px;
+            margin-top: 20px;
+            margin-bottom: 8px;
+        }
+
+        .report-content strong {
+            color: #482b78;
+            font-weight: 700;
+        }
+
+        .report-content ul,
+        .report-content ol {
+            padding-left: 25px;
+            margin: 10px 0 18px;
+        }
+
+        .report-content li {
+            margin-bottom: 8px;
+            padding-left: 4px;
+        }
+
+        .report-content p {
+            margin: 10px 0 15px;
+        }
+
+        .status-message {
+            padding: 13px 16px;
+            border-radius: 10px;
+            margin: 15px 0;
+            background: #f1ebff;
+            color: #542b91;
+            font-size: 14px;
+        }
+
+        .error-message {
+            padding: 14px 16px;
+            border-radius: 10px;
+            margin: 15px 0;
+            background: #fff0f0;
+            color: #b42318;
+            font-size: 14px;
+        }
+
+        .upload-status {
+            display: inline-block;
+            padding: 8px 13px;
+            border-radius: 20px;
+            background: #e9f8ef;
+            color: #207443;
+            font-size: 13px;
+            margin: 10px 0 15px;
+        }
+
+        .upload-warning {
+            display: inline-block;
+            padding: 8px 13px;
+            border-radius: 20px;
+            background: #fff5e5;
+            color: #946200;
+            font-size: 13px;
+            margin: 10px 0 15px;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .section-description {
+            color: #777080;
+            line-height: 1.7;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 9px;
+            font-weight: 600;
+            color: #392b50;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 13px 15px;
+            border: 1px solid #ddd5eb;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 14px;
+            box-sizing: border-box;
+            background: #fff;
+        }
+
+        .form-group textarea {
+            min-height: 150px;
+            resize: vertical;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #7950b5;
+            box-shadow: 0 0 0 3px rgba(121, 80, 181, 0.1);
+        }
+
+        .tool-section {
+            scroll-margin-top: 25px;
+        }
+
+        .feature-card {
+            cursor: pointer;
+        }
+
+        @media (max-width: 700px) {
+            .report-card {
+                padding: 18px;
+            }
+
+            .report-content {
+                font-size: 14px;
+            }
+
+            .report-content h2 {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="dashboard-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="logo">
+            <span class="logo-icon">✦</span>
+            <span>CareerAI</span>
+        </div>
+
+        <p class="sidebar-label">WORKSPACE</p>
+
+        <nav class="sidebar-nav">
+
+            <a href="#dashboard" class="nav-link active">
+                <span>⌂</span> Dashboard
+            </a>
+
+            <a href="#resume-analysis" class="nav-link">
+                <span>▤</span> Resume Analysis
+            </a>
+
+            <a href="#job-matching" class="nav-link">
+                <span>⌕</span> Job Matching
+            </a>
+
+            <a href="#skill-gap" class="nav-link">
+                <span>◈</span> Skill Gap Analysis
+            </a>
+
+            <a href="#career-roadmap" class="nav-link">
+                <span>🗺️</span> Career Roadmap
+            </a>
+
+            <a href="#career-insights" class="nav-link">
+                <span>✧</span> Career Insights
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <p>AI-Powered Career Intelligence</p>
+            <small>CareerAI © 2026</small>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- DASHBOARD -->
+        <section id="dashboard" class="hero-section">
+
+            <div class="hero-content">
+
+                <span class="hero-tag">
+                    ✦ YOUR PERSONAL AI CAREER ASSISTANT
+                </span>
+
+                <h1>
+                    Build a Career That
+                    <span>Matches Your Potential.</span>
+                </h1>
+
+                <p>
+                    Discover your strengths, explore suitable jobs,
+                    identify missing skills and create your career path
+                    with the help of AI.
+                </p>
+
+                <a href="#resume-analysis" class="primary-button">
+                    Get Started →
+                </a>
+
+            </div>
+
+        </section>
+
+
+        <!-- CAREER TOOLS -->
+        <section class="tools-section">
+
+            <div class="section-heading">
+
+                <span class="section-tag">YOUR CAREER TOOLS</span>
+
+                <h2>Explore Your Career Potential</h2>
+
+                <p class="section-description">
+                    Four intelligent AI-powered tools designed to guide
+                    your career journey.
+                </p>
+
+            </div>
+
+            <div class="features-grid">
+
+                <a href="#resume-analysis" class="feature-card">
+
+                    <div class="feature-icon">📄</div>
+
+                    <h3>Resume Analysis</h3>
+
+                    <p>
+                        Understand your resume, identify strengths
+                        and receive improvement suggestions.
+                    </p>
+
+                    <span>Explore Tool →</span>
+
+                </a>
+
+
+                <a href="#job-matching" class="feature-card">
+
+                    <div class="feature-icon">🎯</div>
+
+                    <h3>Job Matching</h3>
+
+                    <p>
+                        Compare your resume with a job description
+                        and discover your suitability.
+                    </p>
+
+                    <span>Explore Tool →</span>
+
+                </a>
+
+
+                <a href="#skill-gap" class="feature-card">
+
+                    <div class="feature-icon">🚀</div>
+
+                    <h3>Skill Gap Analysis</h3>
+
+                    <p>
+                        Identify the skills you need to develop
+                        for your desired career role.
+                    </p>
+
+                    <span>Explore Tool →</span>
+
+                </a>
+
+
+                <a href="#career-roadmap" class="feature-card">
+
+                    <div class="feature-icon">🗺️</div>
+
+                    <h3>Career Roadmap</h3>
+
+                    <p>
+                        Generate a personalized 30-60-90 day
+                        career development plan.
+                    </p>
+
+                    <span>Explore Tool →</span>
+
+                </a>
+
+            </div>
+
+        </section>
+
+
+        <!-- AGENT 01: RESUME ANALYSIS -->
+        <section id="resume-analysis" class="tool-section">
+
+            <div class="section-heading">
+
+                <span class="section-tag">AGENT 01</span>
+
+                <h2>📄 Resume Analysis</h2>
+
+                <p class="section-description">
+                    Upload your resume once. CareerAI will analyze your
+                    profile and provide personalized career insights.
+                </p>
+
+            </div>
+
+            {% if resume_uploaded %}
+
+                <div class="upload-status">
+                    ✓ Your resume is uploaded and ready to use!
+                    You can now access all four AI tools.
+                </div>
+
+            {% else %}
+
+                <div class="upload-warning">
+                    Upload your resume to activate all four AI tools.
+                </div>
+
+            {% endif %}
+
+
+            <div class="form-card">
+
+                <form method="POST"
+                      action="/"
+                      enctype="multipart/form-data">
+
+                    <div class="form-group">
+
+                        <label for="resume">
+                            Upload Your Resume (PDF)
+                        </label>
+
+                        <input
+                            type="file"
+                            id="resume"
+                            name="resume"
+                            accept=".pdf"
+                            required
+                        >
+
+                    </div>
+
+                    <button type="submit" class="primary-button">
+                        Upload & Analyze My Resume →
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            {% if analysis %}
+
+                <div class="report-card">
+
+                    <div class="report-header">
+                        <span>📊</span>
+                        <h3>Your Resume Analysis Report</h3>
+                    </div>
+
+                    <div class="report-content markdown-report">
+                        {{ analysis }}
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+
+            {% if error %}
+
+                <div class="error-message">
+                    {{ error }}
+                </div>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- AGENT 02: JOB MATCHING -->
+        <section id="job-matching" class="tool-section">
+
+            <div class="section-heading">
+
+                <span class="section-tag">AGENT 02</span>
+
+                <h2>🎯 Job Matching</h2>
+
+                <p class="section-description">
+                    Discover how well your profile matches a job opportunity.
+                    Paste the job description to receive an AI-powered
+                    compatibility analysis.
+                </p>
+
+            </div>
+
+            {% if resume_uploaded %}
+
+                <div class="upload-status">
+                    ✓ Previously uploaded resume detected.
+                </div>
+
+            {% else %}
+
+                <div class="upload-warning">
+                    Please upload your resume in Resume Analysis first.
+                </div>
+
+            {% endif %}
+
+
+            <div class="form-card">
+
+                <form method="POST" action="/match">
+
+                    <div class="form-group">
+
+                        <label for="job_description">
+                            Paste Job Description
+                        </label>
+
+                        <textarea
+                            id="job_description"
+                            name="job_description"
+                            placeholder="Paste the complete job description here..."
+                            required
+                        ></textarea>
+
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="primary-button"
+                        {% if not resume_uploaded %}disabled{% endif %}
+                    >
+                        Analyze Job Match →
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            {% if match_result %}
+
+                <div class="report-card">
+
+                    <div class="report-header">
+                        <span>🎯</span>
+                        <h3>Your Job Matching Report</h3>
+                    </div>
+
+                    <div class="report-content markdown-report">
+                        {{ match_result }}
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+
+            {% if match_error %}
+
+                <div class="error-message">
+                    {{ match_error }}
+                </div>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- AGENT 03: SKILL GAP ANALYSIS -->
+        <section id="skill-gap" class="tool-section">
+
+            <div class="section-heading">
+
+                <span class="section-tag">AGENT 03</span>
+
+                <h2>◈ Skill Gap Analysis</h2>
+
+                <p class="section-description">
+                    Identify the skills you already have and discover
+                    the additional skills required for your target role.
+                </p>
+
+            </div>
+
+            {% if resume_uploaded %}
+
+                <div class="upload-status">
+                    ✓ Previously uploaded resume detected.
+                </div>
+
+            {% else %}
+
+                <div class="upload-warning">
+                    Please upload your resume in Resume Analysis first.
+                </div>
+
+            {% endif %}
+
+
+            <div class="form-card">
+
+                <form method="POST" action="/skill-gap">
+
+                    <div class="form-group">
+
+                        <label for="target_role">
+                            Enter Your Target Career Role
+                        </label>
+
+                        <input
+                            type="text"
+                            id="target_role"
+                            name="target_role"
+                            placeholder="Example: Python Developer, Data Analyst, AI Engineer"
+                            required
+                        >
+
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="primary-button"
+                        {% if not resume_uploaded %}disabled{% endif %}
+                    >
+                        Analyze My Skill Gap →
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            {% if skill_gap_result %}
+
+                <div class="report-card">
+
+                    <div class="report-header">
+                        <span>🚀</span>
+                        <h3>Your Skill Gap Analysis Report</h3>
+                    </div>
+
+                    <div class="report-content markdown-report">
+                        {{ skill_gap_result }}
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+
+            {% if skill_gap_error %}
+
+                <div class="error-message">
+                    {{ skill_gap_error }}
+                </div>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- AGENT 04: CAREER ROADMAP -->
+        <section id="career-roadmap" class="tool-section">
+
+            <div class="section-heading">
+
+                <span class="section-tag">AGENT 04</span>
+
+                <h2>🗺️ Career Roadmap</h2>
+
+                <p class="section-description">
+                    Get a personalized career development roadmap based
+                    on your resume and target career role. Discover
+                    what to learn and what to do over the next 90 days.
+                </p>
+
+            </div>
+
+            {% if resume_uploaded %}
+
+                <div class="upload-status">
+                    ✓ Your resume is ready for career roadmap generation.
+                </div>
+
+            {% else %}
+
+                <div class="upload-warning">
+                    Please upload your resume in Resume Analysis first.
+                </div>
+
+            {% endif %}
+
+
+            <div class="form-card">
+
+                <form method="POST" action="/career-roadmap">
+
+                    <div class="form-group">
+
+                        <label for="roadmap_role">
+                            Enter Your Target Career Role
+                        </label>
+
+                        <input
+                            type="text"
+                            id="roadmap_role"
+                            name="roadmap_role"
+                            placeholder="Example: AI Engineer, Python Developer, Data Scientist"
+                            required
+                        >
+
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="primary-button"
+                        {% if not resume_uploaded %}disabled{% endif %}
+                    >
+                        Generate My Career Roadmap →
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            {% if career_roadmap_result %}
+
+                <div class="report-card">
+
+                    <div class="report-header">
+                        <span>🗺️</span>
+                        <h3>Your Personalized Career Roadmap</h3>
+                    </div>
+
+                    <div class="report-content markdown-report">
+                        {{ career_roadmap_result }}
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+
+            {% if career_roadmap_error %}
+
+                <div class="error-message">
+                    {{ career_roadmap_error }}
+                </div>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- CAREER INSIGHTS -->
+        <section id="career-insights" class="tool-section">
+
+            <div class="section-heading">
+
+                <span class="section-tag">YOUR FUTURE</span>
+
+                <h2>✧ Your Career Growth Journey</h2>
+
+                <p class="section-description">
+                    CareerAI helps you understand where you are today
+                    and what you can work towards next.
+                </p>
+
+            </div>
+
+            <div class="features-grid">
+
+                <div class="feature-card">
+
+                    <div class="feature-icon">💡</div>
+
+                    <h3>Discover Strengths</h3>
+
+                    <p>
+                        Understand your current skills, knowledge
+                        and professional strengths.
+                    </p>
+
+                </div>
+
+
+                <div class="feature-card">
+
+                    <div class="feature-icon">📈</div>
+
+                    <h3>Improve Skills</h3>
+
+                    <p>
+                        Identify learning opportunities and
+                        work towards your career goals.
+                    </p>
+
+                </div>
+
+
+                <div class="feature-card">
+
+                    <div class="feature-icon">🌟</div>
+
+                    <h3>Plan Your Future</h3>
+
+                    <p>
+                        Use AI-generated insights to make
+                        informed career decisions.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- FOOTER -->
+        <footer class="footer">
+
+            <h3>✦ CareerAI</h3>
+
+            <p>
+                Your intelligent companion for career discovery
+                and professional growth.
+            </p>
+
+            <small>© 2026 CareerAI. Built with AI.</small>
+
+        </footer>
+
+    </main>
+
+</div>
+
+
+<!-- REPORT FORMATTER -->
+<script>
+
+function escapeHTML(text) {
+
+    return text.replace(/[&<>"']/g, function(character) {
+
+        const characters = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return characters[character];
+
+    });
+
+}
+
+
+function formatInline(text) {
+
+    return text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+
+}
+
+
+function renderMarkdownReport(element) {
+
+    const rawText = element.textContent.trim();
+
+    if (!rawText) {
+        return;
+    }
+
+    const lines = rawText.split(/\r?\n/);
+
+    let html = "";
+    let listType = null;
+
+    function closeList() {
+
+        if (listType) {
+
+            html += listType === "ul" ? "</ul>" : "</ol>";
+
+            listType = null;
+
+        }
+
+    }
+
+
+    lines.forEach(function(line) {
+
+        const trimmed = line.trim();
+
+        if (!trimmed) {
+
+            closeList();
+
+            return;
+
+        }
+
+        const safeLine = formatInline(escapeHTML(trimmed));
+
+
+        // Markdown headings
+        if (/^###\s+/.test(trimmed)) {
+
+            closeList();
+
+            html += "<h3>" +
+                formatInline(escapeHTML(trimmed.replace(/^###\s+/, ""))) +
+                "</h3>";
+
+            return;
+
+        }
+
+
+        if (/^##\s+/.test(trimmed)) {
+
+            closeList();
+
+            html += "<h2>" +
+                formatInline(escapeHTML(trimmed.replace(/^##\s+/, ""))) +
+                "</h2>";
+
+            return;
+
+        }
+
+
+        if (/^#\s+/.test(trimmed)) {
+
+            closeList();
+
+            html += "<h2>" +
+                formatInline(escapeHTML(trimmed.replace(/^#\s+/, ""))) +
+                "</h2>";
+
+            return;
+
+        }
+
+
+        // Numbered section headings
+        if (/^\d+\.\s+[A-Z][A-Z\s/&()-]+$/.test(trimmed)) {
+
+            closeList();
+
+            html += "<h2>" + safeLine + "</h2>";
+
+            return;
+
+        }
+
+
+        // Bullet lists
+        if (/^[-*•]\s+/.test(trimmed)) {
+
+            if (listType !== "ul") {
+
+                closeList();
+
+                html += "<ul>";
+
+                listType = "ul";
+
+            }
+
+            const item = trimmed.replace(/^[-*•]\s+/, "");
+
+            html += "<li>" +
+                formatInline(escapeHTML(item)) +
+                "</li>";
+
+            return;
+
+        }
+
+
+        // Numbered lists
+        if (/^\d+[.)]\s+/.test(trimmed)) {
+
+            if (listType !== "ol") {
+
+                closeList();
+
+                html += "<ol>";
+
+                listType = "ol";
+
+            }
+
+            const item = trimmed.replace(/^\d+[.)]\s+/, "");
+
+            html += "<li>" +
+                formatInline(escapeHTML(item)) +
+                "</li>";
+
+            return;
+
+        }
+
+
+        closeList();
+
+        html += "<p>" + safeLine + "</p>";
+
+    });
+
+
+    closeList();
+
+    element.innerHTML = html;
+
+}
+
+
+document.addEventListener("DOMContentLoaded", function() {
+
+    document.querySelectorAll(".markdown-report").forEach(function(report) {
+
+        renderMarkdownReport(report);
+
+    });
+
+});
+
+</script>
+
+
+<!-- AUTOMATIC SCROLL TO GENERATED REPORT -->
+<script>
+
+document.addEventListener("DOMContentLoaded", function() {
+
+    const currentPath = window.location.pathname;
+
+    let targetSection = null;
+
+
+    if (currentPath === "/") {
+
+        targetSection = document.querySelector(
+            "#resume-analysis .report-card"
+        );
+
+    }
+
+
+    if (currentPath === "/match") {
+
+        targetSection = document.querySelector(
+            "#job-matching .report-card"
+        );
+
+    }
+
+
+    if (currentPath === "/skill-gap") {
+
+        targetSection = document.querySelector(
+            "#skill-gap .report-card"
+        );
+
+    }
+
+
+    if (currentPath === "/career-roadmap") {
+
+        targetSection = document.querySelector(
+            "#career-roadmap .report-card"
+        );
+
+    }
+
+
+    // Scroll to report or error message after submission
+    if (!targetSection) {
+
+        if (currentPath === "/") {
+
+            targetSection = document.querySelector(
+                "#resume-analysis .error-message"
+            );
+
+        } else if (currentPath === "/match") {
+
+            targetSection = document.querySelector(
+                "#job-matching .error-message"
+            );
+
+        } else if (currentPath === "/skill-gap") {
+
+            targetSection = document.querySelector(
+                "#skill-gap .error-message"
+            );
+
+        } else if (currentPath === "/career-roadmap") {
+
+            targetSection = document.querySelector(
+                "#career-roadmap .error-message"
+            );
+
+        }
+
+    }
+
+
+    if (targetSection) {
+
+        setTimeout(function() {
+
+            targetSection.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+
+        }, 300);
+
+    }
+
+});
+
+</script>
+
+
+</body>
+</html>
