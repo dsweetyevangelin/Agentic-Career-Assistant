@@ -27,7 +27,7 @@ app.secret_key = (
     os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(32)
 )
 
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 
