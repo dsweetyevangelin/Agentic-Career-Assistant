@@ -1010,94 +1010,77 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 
 
-<!-- AUTOMATIC SCROLL TO GENERATED REPORT -->
+<!-- AUTOMATIC SCROLL TO LATEST REPORT -->
 <script>
 
 document.addEventListener("DOMContentLoaded", function() {
 
-    const currentPath = window.location.pathname;
+    // Remember which agent form was submitted
+    // before Flask redirects the browser to /
 
-    let targetSection = null;
+    document.querySelectorAll(".tool-section form").forEach(function(form) {
+
+        form.addEventListener("submit", function() {
+
+            const section = form.closest(".tool-section");
+
+            if (section) {
+
+                sessionStorage.setItem(
+                    "careerai_last_section",
+                    section.id
+                );
+
+            }
+
+        });
+
+    });
 
 
-    if (currentPath === "/") {
+    // If the user manually navigates using a sidebar link,
+    // do not override their chosen location.
 
-        targetSection = document.querySelector(
-            "#resume-analysis .report-card"
-        );
-
+    if (window.location.hash) {
+        return;
     }
 
 
-    if (currentPath === "/match") {
+    // Retrieve the last submitted agent section
 
-        targetSection = document.querySelector(
-            "#job-matching .report-card"
-        );
+    const lastSectionId = sessionStorage.getItem(
+        "careerai_last_section"
+    );
 
+    if (!lastSectionId) {
+        return;
     }
 
 
-    if (currentPath === "/skill-gap") {
+    const section = document.getElementById(lastSectionId);
 
-        targetSection = document.querySelector(
-            "#skill-gap .report-card"
-        );
-
+    if (!section) {
+        return;
     }
 
 
-    if (currentPath === "/career-roadmap") {
+    // Find the report or error message belonging to that agent
 
-        targetSection = document.querySelector(
-            "#career-roadmap .report-card"
-        );
-
-    }
+    const target = section.querySelector(
+        ".report-card, .error-message"
+    );
 
 
-    // Scroll to report or error message after submission
-    if (!targetSection) {
-
-        if (currentPath === "/") {
-
-            targetSection = document.querySelector(
-                "#resume-analysis .error-message"
-            );
-
-        } else if (currentPath === "/match") {
-
-            targetSection = document.querySelector(
-                "#job-matching .error-message"
-            );
-
-        } else if (currentPath === "/skill-gap") {
-
-            targetSection = document.querySelector(
-                "#skill-gap .error-message"
-            );
-
-        } else if (currentPath === "/career-roadmap") {
-
-            targetSection = document.querySelector(
-                "#career-roadmap .error-message"
-            );
-
-        }
-
-    }
-
-
-    if (targetSection) {
+    if (target) {
 
         setTimeout(function() {
 
-            targetSection.scrollIntoView({
+            target.scrollIntoView({
                 behavior: "smooth",
                 block: "start"
             });
 
-        }, 300);
+        }, 400);
 
     }
 

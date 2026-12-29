@@ -2,12 +2,17 @@
 import os
 import time
 import secrets
+import json
 import pymupdf
 
-from flask import Flask, render_template, request, session
+from flask import (
+    Flask, render_template, request, session,
+    redirect, url_for, flash, get_flashed_messages
+)
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from upstash_redis import Redis
 
 
 # -----------------------------------------
@@ -28,6 +33,10 @@ app.secret_key = (
 )
 
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
+app.config["PERMANENT_SESSION_LIFETIME"] = 7 * 24 * 60 * 60
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("VERCEL") == "1"
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 
@@ -43,10 +52,27 @@ client = genai.Client(
     )
 )
 
-SERVER_INSTANCE_ID = secrets.token_urlsafe(24)
+# Upstash Redis is used for persistent session memory on Vercel.
+# Vercel's integration creates KV_REST_API_URL and KV_REST_API_TOKEN.
+redis_url = os.getenv("KV_REST_API_URL") or os.getenv("UPSTASH_REDIS_REST_URL")
+redis_token = os.getenv("KV_REST_API_TOKEN") or os.getenv("UPSTASH_REDIS_REST_TOKEN")
 
-# Shared memory for each user's current session.
-candidate_memory = {}
+redis_client = None
+if redis_url and redis_token:
+    redis_client = Redis(
+        url=redis_url,
+        token=redis_token,
+        allow_telemetry=False
+    )
+else:
+    print(
+        "Redis credentials not found. Using temporary local memory only.",
+        flush=True
+    )
+
+# Local-only fallback. Vercel should use Redis.
+local_candidate_memory = {}
+MEMORY_TTL_SECONDS = 7 * 24 * 60 * 60
 
 
 # -----------------------------------------
@@ -54,87 +80,98 @@ candidate_memory = {}
 # -----------------------------------------
 
 def get_session_id():
-
-    if session.get("server_instance_id") != SERVER_INSTANCE_ID:
-
-        session.clear()
-
-        session["server_instance_id"] = SERVER_INSTANCE_ID
+    # Flask's signed session cookie is shared across Vercel instances
+    # because FLASK_SECRET_KEY is configured as a project environment variable.
+    if "careerai_session_id" not in session:
         session["careerai_session_id"] = secrets.token_urlsafe(24)
-
-    elif "careerai_session_id" not in session:
-
-        session["careerai_session_id"] = secrets.token_urlsafe(24)
+        session.permanent = True
 
     return session["careerai_session_id"]
 
 
-def get_candidate_memory():
-
-    session_id = get_session_id()
-
-    if session_id not in candidate_memory:
-
-        candidate_memory[session_id] = {
-            "resume_text": None,
-            "resume_analysis": None,
-            "job_matching_results": [],
-            "skill_gap_results": [],
-            "career_roadmap_results": [],
-            "candidate_profile": {},
-            "coordinator_history": []
-        }
-
-    return candidate_memory[session_id]
+def memory_key(session_id):
+    return f"careerai:session:{session_id}"
 
 
-def get_saved_resume():
-
-    if session.get("server_instance_id") != SERVER_INSTANCE_ID:
-        return None
-
-    memory = get_candidate_memory()
-
-    return memory.get("resume_text")
-
-
-def save_resume(resume_text):
-
-    memory = get_candidate_memory()
-
-    # Clear previous reports when a new resume is uploaded.
-    memory.clear()
-
-    memory.update({
-        "resume_text": resume_text,
+def new_candidate_memory():
+    return {
+        "resume_text": None,
         "resume_analysis": None,
         "job_matching_results": [],
         "skill_gap_results": [],
         "career_roadmap_results": [],
         "candidate_profile": {},
         "coordinator_history": []
-    })
+    }
+
+
+def save_candidate_memory(memory):
+    session_id = get_session_id()
+
+    if redis_client:
+        redis_client.set(
+            memory_key(session_id),
+            json.dumps(memory),
+            ex=MEMORY_TTL_SECONDS
+        )
+    else:
+        local_candidate_memory[session_id] = memory
+
+
+def get_candidate_memory():
+    session_id = get_session_id()
+
+    if redis_client:
+        stored_memory = redis_client.get(memory_key(session_id))
+
+        if stored_memory:
+            if isinstance(stored_memory, bytes):
+                stored_memory = stored_memory.decode("utf-8")
+
+            if isinstance(stored_memory, str):
+                return json.loads(stored_memory)
+
+            if isinstance(stored_memory, dict):
+                return stored_memory
+
+        memory = new_candidate_memory()
+        save_candidate_memory(memory)
+        return memory
+
+    if session_id not in local_candidate_memory:
+        local_candidate_memory[session_id] = new_candidate_memory()
+
+    return local_candidate_memory[session_id]
+
+
+def get_saved_resume():
+    memory = get_candidate_memory()
+    return memory.get("resume_text")
+
+
+def save_resume(resume_text):
+    # A new resume starts a fresh candidate workflow.
+    memory = new_candidate_memory()
+    memory["resume_text"] = resume_text
+    save_candidate_memory(memory)
 
 
 def save_agent_result(agent_name, result):
-
     memory = get_candidate_memory()
 
     if agent_name == "resume_analysis":
-
         memory["resume_analysis"] = result
 
     elif agent_name == "job_matching":
-
         memory["job_matching_results"].append(result)
 
     elif agent_name == "skill_gap":
-
         memory["skill_gap_results"].append(result)
 
     elif agent_name == "career_roadmap":
-
         memory["career_roadmap_results"].append(result)
+
+    save_candidate_memory(memory)
 
 
 # -----------------------------------------
@@ -229,6 +266,7 @@ def coordinate_agent_context(agent_name, memory, target_role=None):
         "skipped_reports": skipped_sources
     }
     memory.setdefault("coordinator_history", []).append(log_entry)
+    save_candidate_memory(memory)
 
     print(
         f"Coordinator selected context for {agent_name}: "
@@ -650,18 +688,41 @@ FORMAT:
 # 10. COMMON TEMPLATE RENDERING
 # -----------------------------------------
 
-def render_careerai_page(
-    analysis=None,
-    error=None,
-    match_result=None,
-    match_error=None,
-    skill_gap_result=None,
-    skill_gap_error=None,
-    career_roadmap_result=None,
-    career_roadmap_error=None
-):
+def render_careerai_page():
 
-    resume_exists = get_saved_resume() is not None
+    # Load the saved candidate data for every normal page request.
+    # This means refreshing the dashboard displays stored reports
+    # instead of generating new Gemini responses.
+    memory = get_candidate_memory()
+
+    resume_exists = memory.get("resume_text") is not None
+
+    analysis = memory.get("resume_analysis")
+
+    job_reports = memory.get("job_matching_results", [])
+    match_result = job_reports[-1] if job_reports else None
+
+    skill_reports = memory.get("skill_gap_results", [])
+    skill_gap_result = skill_reports[-1] if skill_reports else None
+
+    roadmap_reports = memory.get("career_roadmap_results", [])
+    career_roadmap_result = roadmap_reports[-1] if roadmap_reports else None
+
+    # Show validation/processing errors once after redirecting from POST.
+    error = None
+    match_error = None
+    skill_gap_error = None
+    career_roadmap_error = None
+
+    for category, message in get_flashed_messages(with_categories=True):
+        if category == "resume_error":
+            error = message
+        elif category == "match_error":
+            match_error = message
+        elif category == "skill_gap_error":
+            skill_gap_error = message
+        elif category == "career_roadmap_error":
+            career_roadmap_error = message
 
     print(
         "Current session has uploaded resume:",
@@ -671,19 +732,14 @@ def render_careerai_page(
 
     return render_template(
         "index.html",
-
         analysis=analysis,
         error=error,
-
         match_result=match_result,
         match_error=match_error,
-
         skill_gap_result=skill_gap_result,
         skill_gap_error=skill_gap_error,
-
         career_roadmap_result=career_roadmap_result,
         career_roadmap_error=career_roadmap_error,
-
         resume_uploaded=resume_exists
     )
 
@@ -695,57 +751,40 @@ def render_careerai_page(
 @app.route("/", methods=["GET", "POST"])
 def home():
 
-    analysis = None
-    error = None
-
     if request.method == "POST":
 
         uploaded_file = request.files.get("resume")
 
         if not uploaded_file or not uploaded_file.filename:
-
-            error = "Please select a PDF resume."
+            flash("Please select a PDF resume.", "resume_error")
 
         elif not uploaded_file.filename.lower().endswith(".pdf"):
-
-            error = "Please upload a PDF file only."
+            flash("Please upload a PDF file only.", "resume_error")
 
         else:
-
             try:
-
                 resume_text = extract_resume_text(uploaded_file)
 
                 if not resume_text.strip():
-
-                    error = (
-                        "No readable text found. "
-                        "Please upload a text-based PDF."
+                    flash(
+                        "No readable text found. Please upload a text-based PDF.",
+                        "resume_error"
                     )
-
                 else:
-
-                    # Save resume and reset previous agent reports.
+                    # Save the new resume and clear reports from the previous resume.
                     save_resume(resume_text)
 
                     analysis = analyze_resume(resume_text)
-
-                    # Store the generated report in shared memory.
                     save_agent_result("resume_analysis", analysis)
 
             except Exception as e:
+                print(f"Resume route error: {repr(e)}", flush=True)
+                flash(f"Something went wrong: {str(e)}", "resume_error")
 
-                print(
-                    f"Resume route error: {repr(e)}",
-                    flush=True
-                )
+        # Post/Redirect/Get: refreshing the page now repeats only a GET request.
+        return redirect(url_for("home"))
 
-                error = f"Something went wrong: {str(e)}"
-
-    return render_careerai_page(
-        analysis=analysis,
-        error=error
-    )
+    return render_careerai_page()
 
 
 # -----------------------------------------
@@ -755,9 +794,6 @@ def home():
 @app.route("/match", methods=["POST"])
 def job_matching():
 
-    match_result = None
-    match_error = None
-
     memory = get_candidate_memory()
     resume_text = memory.get("resume_text")
 
@@ -766,20 +802,16 @@ def job_matching():
     ).strip()
 
     if not resume_text:
-
-        match_error = (
-            "Please upload your resume first "
-            "in the Resume Analysis section."
+        flash(
+            "Please upload your resume first in the Resume Analysis section.",
+            "match_error"
         )
 
     elif not job_description:
-
-        match_error = "Please paste a job description."
+        flash("Please paste a job description.", "match_error")
 
     else:
-
         try:
-
             coordinator_context = coordinate_agent_context(
                 "job_matching",
                 memory
@@ -794,18 +826,10 @@ def job_matching():
             save_agent_result("job_matching", match_result)
 
         except Exception as e:
+            print(f"Job matching route error: {repr(e)}", flush=True)
+            flash(f"Something went wrong: {str(e)}", "match_error")
 
-            print(
-                f"Job matching route error: {repr(e)}",
-                flush=True
-            )
-
-            match_error = f"Something went wrong: {str(e)}"
-
-    return render_careerai_page(
-        match_result=match_result,
-        match_error=match_error
-    )
+    return redirect(url_for("home"))
 
 
 # -----------------------------------------
@@ -815,9 +839,6 @@ def job_matching():
 @app.route("/skill-gap", methods=["POST"])
 def skill_gap():
 
-    skill_gap_result = None
-    skill_gap_error = None
-
     memory = get_candidate_memory()
     resume_text = memory.get("resume_text")
 
@@ -826,20 +847,16 @@ def skill_gap():
     ).strip()
 
     if not resume_text:
-
-        skill_gap_error = (
-            "Please upload your resume first "
-            "in the Resume Analysis section."
+        flash(
+            "Please upload your resume first in the Resume Analysis section.",
+            "skill_gap_error"
         )
 
     elif not target_role:
-
-        skill_gap_error = "Please enter your target job role."
+        flash("Please enter your target job role.", "skill_gap_error")
 
     else:
-
         try:
-
             coordinator_context = coordinate_agent_context(
                 "skill_gap",
                 memory,
@@ -855,18 +872,10 @@ def skill_gap():
             save_agent_result("skill_gap", skill_gap_result)
 
         except Exception as e:
+            print(f"Skill gap route error: {repr(e)}", flush=True)
+            flash(f"Something went wrong: {str(e)}", "skill_gap_error")
 
-            print(
-                f"Skill gap route error: {repr(e)}",
-                flush=True
-            )
-
-            skill_gap_error = f"Something went wrong: {str(e)}"
-
-    return render_careerai_page(
-        skill_gap_result=skill_gap_result,
-        skill_gap_error=skill_gap_error
-    )
+    return redirect(url_for("home"))
 
 
 # -----------------------------------------
@@ -876,9 +885,6 @@ def skill_gap():
 @app.route("/career-roadmap", methods=["POST"])
 def career_roadmap():
 
-    career_roadmap_result = None
-    career_roadmap_error = None
-
     memory = get_candidate_memory()
     resume_text = memory.get("resume_text")
 
@@ -887,22 +893,19 @@ def career_roadmap():
     ).strip()
 
     if not resume_text:
-
-        career_roadmap_error = (
-            "Please upload your resume first "
-            "in the Resume Analysis section."
+        flash(
+            "Please upload your resume first in the Resume Analysis section.",
+            "career_roadmap_error"
         )
 
     elif not target_role:
-
-        career_roadmap_error = (
-            "Please enter your target career role."
+        flash(
+            "Please enter your target career role.",
+            "career_roadmap_error"
         )
 
     else:
-
         try:
-
             # Coordinator selects relevant reports from shared memory.
             coordinator_context = coordinate_agent_context(
                 "career_roadmap",
@@ -929,20 +932,13 @@ def career_roadmap():
             )
 
         except Exception as e:
-
-            print(
-                f"Career roadmap route error: {repr(e)}",
-                flush=True
+            print(f"Career roadmap route error: {repr(e)}", flush=True)
+            flash(
+                f"Something went wrong: {str(e)}",
+                "career_roadmap_error"
             )
 
-            career_roadmap_error = (
-                f"Something went wrong: {str(e)}"
-            )
-
-    return render_careerai_page(
-        career_roadmap_result=career_roadmap_result,
-        career_roadmap_error=career_roadmap_error
-    )
+    return redirect(url_for("home"))
 
 
 # -----------------------------------------
@@ -953,7 +949,7 @@ def career_roadmap():
 def file_too_large(error):
 
     return (
-        "File is too large. Please upload a PDF under 5 MB.",
+        "File is too large. Please upload a PDF under 4 MB.",
         413
     )
 
