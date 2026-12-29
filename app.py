@@ -149,6 +149,16 @@ def get_saved_resume():
     return memory.get("resume_text")
 
 
+def clear_candidate_memory():
+    """Clear only the current browser session's resume and agent reports."""
+    session_id = get_session_id()
+
+    if redis_client:
+        redis_client.delete(memory_key(session_id))
+    else:
+        local_candidate_memory.pop(session_id, None)
+
+
 def save_resume(resume_text):
     # A new resume starts a fresh candidate workflow.
     memory = new_candidate_memory()
@@ -713,6 +723,7 @@ def render_careerai_page():
     match_error = None
     skill_gap_error = None
     career_roadmap_error = None
+    resume_notice = None
 
     for category, message in get_flashed_messages(with_categories=True):
         if category == "resume_error":
@@ -723,6 +734,8 @@ def render_careerai_page():
             skill_gap_error = message
         elif category == "career_roadmap_error":
             career_roadmap_error = message
+        elif category == "resume_notice":
+            resume_notice = message
 
     print(
         "Current session has uploaded resume:",
@@ -740,7 +753,8 @@ def render_careerai_page():
         skill_gap_error=skill_gap_error,
         career_roadmap_result=career_roadmap_result,
         career_roadmap_error=career_roadmap_error,
-        resume_uploaded=resume_exists
+        resume_uploaded=resume_exists,
+        resume_notice=resume_notice
     )
 
 
@@ -942,7 +956,22 @@ def career_roadmap():
 
 
 # -----------------------------------------
-# 15. FILE SIZE ERROR HANDLER
+# 15. START NEW RESUME
+# -----------------------------------------
+
+@app.route("/new-resume", methods=["POST"])
+def new_resume():
+    # Delete only this visitor's saved resume, reports and coordinator history.
+    clear_candidate_memory()
+    flash(
+        "Previous resume and reports cleared. You can upload a new resume now.",
+        "resume_notice"
+    )
+    return redirect(url_for("home"))
+
+
+# -----------------------------------------
+# 16. FILE SIZE ERROR HANDLER
 # -----------------------------------------
 
 @app.errorhandler(413)
@@ -955,7 +984,7 @@ def file_too_large(error):
 
 
 # -----------------------------------------
-# 16. RUN APPLICATION
+# 17. RUN APPLICATION
 # -----------------------------------------
 
 if __name__ == "__main__":
